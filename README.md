@@ -3,31 +3,20 @@
 [![GitHub release](https://img.shields.io/github/v/release/Surabhis12/sanity-check-action)](https://github.com/Surabhis12/sanity-check-action/releases)
 [![License](https://img.shields.io/github/license/Surabhis12/sanity-check-action)](LICENSE)
 
-Reusable GitHub Action for automated code quality, security vulnerability checks, and dependency scanning across multiple programming languages.
+A reusable GitHub Action that checks the source files changed in a pull request for common code-quality problems and security mistakes, then reports the result as a PR comment, a label and a pass/fail check.
 
 ## Features
 
-✨ **Multi-Language Support**: C/C++, JavaScript/TypeScript, Rust, Kotlin, Swift, Java, Dart/Flutter
+- **Multi-language:** C/C++, JavaScript/TypeScript, Rust, Kotlin, Swift, Java, Dart/Flutter
+- **Security patterns:** hard-coded secrets, SQL injection, command injection, weak cryptography and more
+- **Dependency scanning:** `npm audit` and `cargo audit`
+- **Fast:** only changed files are analysed, and language checks run in parallel
+- **Configurable:** turn individual languages on or off, ignore paths, set timeouts
+- **PR feedback:** a comment with the issues found, plus a `sanity-check-passed` / `sanity-check-failed` label
 
-🔒 **Security Scanning**: Hard-coded secrets, SQL injection, command injection, weak cryptography
+## Quick start
 
-📦 **Dependency Scanning**: npm audit, cargo audit for known vulnerabilities
-
-⚡ **Parallel Execution**: All language checks run concurrently for speed
-
-🎯 **Configurable**: Enable/disable specific checks, set severity thresholds, customize outputs
-
-📊 **Multiple Output Formats**: Text, JSON, SARIF (compatible with GitHub Code Scanning)
-
-🏷️ **Smart Labeling**: Automatic pass/fail labels on PRs
-
-💬 **Rich PR Comments**: Detailed, collapsible results with error summaries
-
-## Quick Start
-
-### Basic Usage
-
-Create `.github/workflows/sanity-check.yml` in your repository:
+Create `.github/workflows/sanity-check.yml` in the repository you want to check:
 
 ```yaml
 name: Sanity Check
@@ -40,33 +29,35 @@ permissions:
   contents: read
   pull-requests: write
   issues: write
-  security-events: write  # Required for SARIF upload
 
 jobs:
   sanity-check:
     runs-on: ubuntu-latest
-    
     steps:
-      - name: Checkout PR code
+      - name: Checkout code
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0
-      
+          fetch-depth: 0   # required so changed files can be detected
+
       - name: Run Sanity Check
-        uses: Surabhis12/sanity-check-action@v1.1.0  # Use latest tag
+        uses: Surabhis12/sanity-check-action@v1.1.3
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
 ```
 
-### Advanced Configuration
+Open a pull request that changes a supported source file and the check runs automatically. A PR that changes no supported source files is reported as a pass with "no supported source files changed".
+
+> **Version tip:** use an exact tag such as `@v1.1.3`. Tags `v1.1.0` and `v1.1.1` are outdated and should not be used (see the changelog).
+
+## Advanced configuration
 
 ```yaml
       - name: Run Sanity Check
-        uses: Surabhis12/sanity-check-action@v1.1.0
+        uses: Surabhis12/sanity-check-action@v1.1.3
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
-          
-          # Enable/disable specific language checks
+
+          # Turn individual language checks on or off
           enable-cpp-check: true
           enable-js-check: true
           enable-rust-check: true
@@ -74,40 +65,32 @@ jobs:
           enable-swift-check: true
           enable-java-check: true
           enable-flutter-check: true
-          
-          # Enable dependency vulnerability scanning
           enable-dependency-scan: true
-          
-          # Severity threshold (error|warning|all)
-          severity-threshold: error
-          
-          # Custom ignore patterns
-          custom-ignore-patterns: '*.test.js,*.spec.ts,vendor/**'
-          
-          # Output format (text|json|sarif)
-          output-format: sarif
-          
+
+          # Files to skip (comma-separated patterns)
+          ignore-patterns: '*.test.js,*.spec.ts,vendor/**'
+
           # PR interaction
-          enable-pr-comments: true
-          enable-labels: true
+          post-pr-comments: true
+          apply-labels: true
           fail-on-error: true
-          
+
           # Tool versions
           node-version: '20'
           java-version: '17'
           java-distribution: 'temurin'
           ktlint-version: '1.0.1'
           rust-toolchain: 'stable'
-          
-          # Timeout per check (in minutes)
-          check-timeout: 10
+
+          # Timeout per check, in minutes
+          check-timeout-minutes: 10
 ```
 
 ## Inputs
 
 | Input | Description | Required | Default |
-|-------|-------------|----------|---------|
-| `github-token` | GitHub token for API access | Yes | - |
+|---|---|---|---|
+| `github-token` | Token used to comment on PRs and add labels | Yes | - |
 | `enable-cpp-check` | Enable C/C++ checks | No | `true` |
 | `enable-js-check` | Enable JavaScript/TypeScript checks | No | `true` |
 | `enable-rust-check` | Enable Rust checks | No | `true` |
@@ -115,246 +98,113 @@ jobs:
 | `enable-swift-check` | Enable Swift checks | No | `true` |
 | `enable-java-check` | Enable Java checks | No | `true` |
 | `enable-flutter-check` | Enable Flutter/Dart checks | No | `true` |
-| `enable-dependency-scan` | Enable dependency vulnerability scanning | No | `true` |
-| `severity-threshold` | Fail on issues with severity level | No | `error` |
-| `custom-ignore-patterns` | Comma-separated file patterns to ignore | No | `''` |
-| `enable-pr-comments` | Post results as PR comments | No | `true` |
-| `enable-labels` | Add pass/fail labels to PRs | No | `true` |
-| `fail-on-error` | Fail workflow if checks fail | No | `true` |
-| `output-format` | Output format (text/json/sarif) | No | `text` |
+| `enable-dependency-scan` | Enable `npm audit` / `cargo audit` | No | `true` |
+| `post-pr-comments` | Post results as a PR comment | No | `true` |
+| `apply-labels` | Add pass/fail labels to the PR | No | `true` |
+| `fail-on-error` | Fail the workflow when a check fails | No | `true` |
+| `ignore-patterns` | Comma-separated file patterns to skip | No | `''` |
 | `node-version` | Node.js version | No | `20` |
 | `java-version` | Java version | No | `17` |
 | `java-distribution` | Java distribution | No | `temurin` |
 | `ktlint-version` | ktlint version | No | `1.0.1` |
 | `rust-toolchain` | Rust toolchain | No | `stable` |
-| `check-timeout` | Timeout per check (minutes) | No | `10` |
+| `check-timeout-minutes` | Timeout per check, in minutes | No | `10` |
+| `severity-threshold` | Reserved for future use (currently accepted but not applied) | No | `error` |
 
 ## Outputs
 
 | Output | Description |
-|--------|-------------|
-| `status` | Overall status (`success` or `failure`) |
-| `results-json` | JSON formatted results |
-| `sarif-file` | Path to SARIF output file |
+|---|---|
+| `status` | Overall result: `success` or `failure` |
 
-## Supported Languages & Checks
+## What is checked
 
-### C/C++
-- Uninitialized variables
-- Memory leaks
-- Null pointer dereferences
-- Buffer overflows
-- Missing include guards
-- Unsafe functions (`gets`, `strcpy`)
+**C/C++**: `cppcheck` plus pattern checks for `gets()`, `strcpy()` and `malloc` without `free`.
 
-**Tool**: cppcheck (exhaustive mode)
+**JavaScript/TypeScript** (pattern matching): `console.log`, `var`, loose equality (`==`), `eval()`, hard-coded secrets, SQL injection, command injection, prototype pollution, weak randomness, XSS.
 
-### JavaScript/TypeScript
-- `console.log` statements
-- `var` keyword usage
-- Loose equality (`==`)
-- `eval()` usage
-- Hard-coded secrets
-- SQL injection
-- Command injection
-- Prototype pollution
-- Weak randomness
-- XSS vulnerabilities
+**Rust** (pattern matching): `unwrap()` and `println!` in library code, hard-coded secrets, excessive `unsafe`, `get_unchecked`, ignored results, weak cryptography.
 
-**Tool**: Pattern matching
+**Kotlin** (`ktlint` + patterns): wildcard imports, force unwrap (`!!`), hard-coded secrets, SQL injection, weak randomness, insecure TLS, command injection.
 
-### Rust
-- `unwrap()` in library code
-- `println!` in library code
-- Hard-coded secrets
-- Excessive `unsafe` blocks
-- `get_unchecked` usage
-- Ignored Results
-- Weak cryptography
+**Swift** (pattern matching): force unwrap (`!`), force cast (`as!`), hard-coded secrets, weak randomness, insecure storage, retain cycles.
 
-**Tool**: Pattern matching + clippy (future)
+**Java** (pattern matching): wildcard imports, `System.out.println`, hard-coded credentials, SQL injection, command injection, insecure deserialization, resource leaks, weak cryptography.
 
-### Kotlin
-- Wildcard imports
-- Force unwrap (`!!`)
-- Hard-coded secrets
-- SQL injection
-- Weak randomness
-- Insecure TLS
-- Command injection
+**Flutter/Dart** (pattern matching): `print()`, hard-coded secrets, SQL injection, weak randomness, unsafe JSON casting, null assertion operator, blocking I/O.
 
-**Tool**: ktlint + pattern matching
+**Dependencies:** `npm audit` (JavaScript/TypeScript) and `cargo audit` (Rust).
 
-### Swift
-- Force unwrapping (`!`)
-- Force casting (`as!`)
-- Hard-coded secrets
-- Weak randomness
-- Insecure storage
-- Retain cycles
+These are pattern-based checks, so occasional false positives and misses are expected. Use `ignore-patterns` or disable a language check if needed.
 
-**Tool**: Pattern matching
+## Does a failed check block my code?
 
-### Java
-- Wildcard imports
-- `System.out.println`
-- Hard-coded credentials
-- SQL injection
-- Command injection
-- Insecure deserialization
-- Resource leaks
-- Weak cryptography
+Not by default. A failed check marks the PR with a red ❌, adds the `sanity-check-failed` label and posts a comment, but the **Merge** button stays available and pushes are never blocked.
 
-**Tool**: Pattern matching
+To make the check mandatory, add a branch protection rule (or ruleset) on your default branch:
 
-### Flutter/Dart
-- `print()` statements
-- Hard-coded secrets
-- SQL injection
-- Weak randomness
-- Unsafe JSON casting
-- Null assertion operator
-- Blocking I/O
+1. Go to **Settings → Branches** (or **Rules → Rulesets**) and add a rule for `main`.
+2. Enable **Require a pull request before merging** and **Require status checks to pass before merging**.
+3. Select your workflow's job (for example `sanity-check`) as a required check. It appears in the list after it has run once.
 
-**Tool**: Pattern matching
+Required checks on private repositories need a paid GitHub plan; public repositories have them for free.
 
-### Dependency Scanning
-- **npm audit**: JavaScript/TypeScript dependencies
-- **cargo audit**: Rust dependencies
-
-## Required Permissions
-
-Your workflow needs these permissions:
+## Required permissions
 
 ```yaml
 permissions:
-  contents: read              # Read repository contents
-  pull-requests: write        # Comment on PRs
-  issues: write              # Add labels
-  security-events: write     # Upload SARIF (if using SARIF output)
+  contents: read         # read repository contents
+  pull-requests: write   # comment on PRs
+  issues: write          # add labels
 ```
-
-## Output Formats
-
-### Text (Default)
-Human-readable output in workflow logs and PR comments.
-
-### JSON
-Structured JSON output with file, line, severity, message, and rule ID.
-
-```json
-{
-  "version": "1.0",
-  "timestamp": "2024-12-16T10:30:00Z",
-  "status": "failure",
-  "results": [
-    {
-      "file": "src/app.js",
-      "line": 42,
-      "severity": "error",
-      "message": "console.log statement found",
-      "rule": "no-console"
-    }
-  ]
-}
-```
-
-### SARIF
-SARIF 2.1.0 format, automatically uploaded to GitHub Code Scanning.
 
 ## Troubleshooting
 
-### Check timeout
-If checks are timing out, increase the timeout:
-```yaml
-check-timeout: 20  # 20 minutes
-```
+**"Unexpected value 'timeout-minutes'" or "Failed to load action.yml".** You are using an outdated tag (`v1.1.0` or `v1.1.1`). Switch to `@v1.1.3`.
 
-### False positives
-Disable specific language checks or use ignore patterns:
-```yaml
-enable-cpp-check: false
-custom-ignore-patterns: '*.test.js,vendor/**'
-```
+**"Languages Checked: None".** The PR changed no supported source files (for example only a README or workflow). This is reported as a pass.
 
-### Permission errors
-Ensure your workflow has the required permissions (see above).
+**Checks do not run.** Make sure the workflow file exists on the PR branch, the trigger is `pull_request`, and `actions/checkout` uses `fetch-depth: 0`.
 
-### Tool installation failures
-The action caches tool installations. If you encounter issues:
-1. Check the workflow logs for specific error messages
-2. Try clearing the cache by changing tool versions
-3. Open an issue with the error details
+**Comment or label is missing.** Check the `permissions` block above. PRs from forks receive a read-only token, so comments and labels cannot be written there.
 
-### Rate limiting
-If you're hitting GitHub API rate limits:
-1. Use a personal access token with appropriate scopes
-2. Reduce frequency of workflow runs
+**A check times out.** Raise `check-timeout-minutes`.
 
-## Performance
-
-- **Parallel Execution**: All language checks run concurrently
-- **Caching**: Tools and dependencies are cached between runs
-- **Typical Runtime**: 2-5 minutes for multi-language projects
-- **Optimizations**:
-  - Only changed files are analyzed
-  - Tools are installed only when needed
-  - Results are cached
+**False positives.** Disable that language with `enable-<language>-check: false`, or add the path to `ignore-patterns`.
 
 ## Security
 
-This action implements several security best practices:
+- Third-party actions are pinned to commit SHAs
+- File paths are sanitised before use
+- Workflow inputs are passed to scripts through environment variables, not interpolated into shell code
+- No dependence on third-party changed-files actions (changed files are found with plain `git diff`)
+- Configurable timeouts
+- Dependency vulnerability scanning
 
-- ✅ All third-party actions pinned to commit SHAs
-- ✅ Input sanitization for file paths
-- ✅ No default token interpolation
-- ✅ Configurable timeouts
-- ✅ Path validation to prevent injection
-- ✅ Dependency vulnerability scanning
-
-See [SECURITY.md](SECURITY.md) for our full security policy.
+See [SECURITY.md](SECURITY.md) for the full security policy.
 
 ## Contributing
 
-Contributions are welcome! Please:
-
 1. Fork the repository
 2. Create a feature branch
-3. Make your changes
-4. Add tests if applicable
-5. Submit a pull request
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for detailed guidelines.
+3. Make your changes and test them on a pull request in a test repository
+4. Submit a pull request
 
 ## Roadmap
 
-- [ ] AST-based analysis (replace pattern matching)
-- [ ] Support for more languages (Python, Go, Ruby)
+- [ ] Optional JSON and SARIF output (GitHub Code Scanning)
+- [ ] Apply `severity-threshold`
+- [ ] AST-based analysis instead of pattern matching
+- [ ] More languages (Python, Go, Ruby)
 - [ ] Custom rule definitions
 - [ ] Baseline support (ignore existing issues)
-- [ ] Integration with external SAST tools
-- [ ] Auto-fix capabilities
-- [ ] Configurable rule severity
 
 ## License
 
-MIT License - see [LICENSE](LICENSE) file for details.
-
-## Support
-
-- 📖 [Documentation](https://github.com/Surabhis12/sanity-check-action/wiki)
-- 🐛 [Issue Tracker](https://github.com/Surabhis12/sanity-check-action/issues)
-- 💬 [Discussions](https://github.com/Surabhis12/sanity-check-action/discussions)
+MIT License. See [LICENSE](LICENSE).
 
 ## Acknowledgments
 
-Built with ❤️ using:
-- [cppcheck](http://cppcheck.sourceforge.net/)
-- [ktlint](https://ktlint.github.io/)
-- [Rust Clippy](https://github.com/rust-lang/rust-clippy)
-- [npm audit](https://docs.npmjs.com/cli/v8/commands/npm-audit)
-- [cargo-audit](https://github.com/RustSec/rustsec)
+Built with [cppcheck](http://cppcheck.sourceforge.net/), [ktlint](https://ktlint.github.io/), [npm audit](https://docs.npmjs.com/cli/v8/commands/npm-audit) and [cargo-audit](https://github.com/RustSec/rustsec).
 
----
-
-Made with ❤️ by [Surabhis12](https://github.com/Surabhis12)
+Made by [Surabhis12](https://github.com/Surabhis12).

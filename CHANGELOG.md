@@ -1,3 +1,29 @@
+# Changelog
+
+## [1.1.3] - 2026-12-11
+
+### Changed
+- Rewrote the README to match the real inputs and behaviour (`post-pr-comments`, `apply-labels`, `ignore-patterns`, `check-timeout-minutes`)
+- Removed the unimplemented JSON/SARIF output documentation; moved it to the roadmap
+- Documented that a failed check does not block merging unless branch protection is enabled
+- Added a LICENSE file and refreshed the release guide
+
+## [1.1.2] - 2026-12-11
+
+### Fixed
+- Rust check: the unsafe-block counter printed `0` twice and caused an `integer expected` error
+
+## [1.1.1] - 2026-12-11
+
+### Fixed
+- `action.yml` no longer fails to load (`Unexpected value 'timeout-minutes'`). **`v1.1.0` is broken for this reason; use `v1.1.1` or later.**
+- A PR with no supported source files is now reported as a pass instead of "FAILED / All checks passed"
+- The pass/fail label is correct when no files are checked
+
+### Security
+- Replaced `tj-actions/changed-files` (v45.0.3) with plain `git diff` for detecting changed files
+- Workflow inputs are passed to scripts through environment variables instead of being interpolated into shell code
+
 ## [1.1.0] - 2024-12-16
 
 ### Added
