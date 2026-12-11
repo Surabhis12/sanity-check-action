@@ -82,7 +82,8 @@ while IFS= read -r file; do
     fi
     
     # Excessive unsafe blocks
-    unsafe_count=$(grep -c "unsafe" "$file" 2>/dev/null || echo "0")
+    unsafe_count=$(grep -c "unsafe" "$file" 2>/dev/null || true)
+    unsafe_count=${unsafe_count:-0}
     if [ "$unsafe_count" -gt 2 ]; then
         grep -n "unsafe" "$file" | while IFS=: read -r line_num line_content; do
             echo "$file:$line_num: warning: unsafe block requires review ($unsafe_count total) [unsafe-code]"
