@@ -14,6 +14,22 @@ A reusable GitHub Action that checks the source files changed in a pull request 
 - **Configurable:** turn individual languages on or off, ignore paths, set timeouts
 - **PR feedback:** a comment with the issues found, plus a `sanity-check-passed` / `sanity-check-failed` label
 
+## How it works
+
+```mermaid
+flowchart LR
+    A[Pull request opened or updated] --> B[Find changed source files with git diff]
+    B --> C{Supported files changed?}
+    C -- No --> G[Report: nothing to check, pass]
+    C -- Yes --> D[Run dependency scan and per-language checks]
+    D --> E[Post results comment and apply label]
+    E --> F{Issues found?}
+    F -- Yes --> H[Fail the status check]
+    F -- No --> I[Pass the status check]
+```
+
+A working example, with flawed and clean reference samples for every language, is in the [demo repository](https://github.com/Surabhis12/sanity-check-test).
+
 ## Quick start
 
 Create `.github/workflows/sanity-check.yml` in the repository you want to check:
