@@ -116,24 +116,48 @@ runs:
   steps:
     - name: Get changed files
       id: changed-files
-      uses: tj-actions/changed-files@c3a1bb2c992d77180ae65be6ae6c166cf40f857c
-      with:
-        files: |
-          **/*.c
-          **/*.cpp
-          **/*.h
-          **/*.hpp
-          **/*.js
-          **/*.jsx
-          **/*.ts
-          **/*.tsx
-          **/*.rs
-          **/*.kt
-          **/*.swift
-          **/*.java
-          **/*.dart
-        separator: ","
-    
+      shell: bash
+      env:
+        EVENT_NAME: ${{ github.event_name }}
+        BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        PUSH_BEFORE: ${{ github.event.before }}
+      run: |
+        set -uo pipefail
+        EXT_RE='\.(c|cpp|h|hpp|js|jsx|ts|tsx|rs|kt|swift|java|dart)$'
+        FILES=""
+
+        case "$EVENT_NAME" in
+          pull_request|pull_request_target)
+            FILES=$(git diff --name-only --diff-filter=ACMR "$BASE_SHA...$HEAD_SHA" 2>/dev/null) \
+              || FILES=$(git diff --name-only --diff-filter=ACMR HEAD^1 HEAD 2>/dev/null) \
+              || FILES=""
+            ;;
+          push)
+            if [ -n "$PUSH_BEFORE" ] && [ "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ]; then
+              FILES=$(git diff --name-only --diff-filter=ACMR "$PUSH_BEFORE" HEAD 2>/dev/null) \
+                || FILES=$(git diff --name-only --diff-filter=ACMR HEAD~1 HEAD 2>/dev/null) \
+                || FILES=""
+            else
+              FILES=$(git diff --name-only --diff-filter=ACMR HEAD~1 HEAD 2>/dev/null) || FILES=$(git ls-files)
+            fi
+            ;;
+          *)
+            FILES=$(git ls-files)
+            ;;
+        esac
+
+        MATCHED=$(printf '%s\n' "$FILES" | grep -E "$EXT_RE" || true)
+        if [ -n "$MATCHED" ]; then
+          echo "any_changed=true" >> "$GITHUB_OUTPUT"
+          echo "all_changed_files=$(printf '%s\n' "$MATCHED" | paste -sd, -)" >> "$GITHUB_OUTPUT"
+          echo "Changed source files:"; printf '%s\n' "$MATCHED"
+        else
+          echo "any_changed=false" >> "$GITHUB_OUTPUT"
+          echo "all_changed_files=" >> "$GITHUB_OUTPUT"
+          echo "No supported source files changed."
+        fi
+
     - name: Setup cache directory
       shell: bash
       run: |
@@ -144,6 +168,9 @@ runs:
       if: steps.changed-files.outputs.any_changed == 'true'
       id: detect
       shell: bash
+      env:
+        CHANGED_FILES: ${{ steps.changed-files.outputs.all_changed_files }}
+        IGNORE_PATTERNS_INPUT: ${{ inputs.ignore-patterns }}
       run: |
         set -euo pipefail
         
@@ -152,11 +179,11 @@ runs:
         
         # Debug: Show what changed-files found
         echo "DEBUG: Changed files from action:"
-        echo "${{ steps.changed-files.outputs.all_changed_files }}"
+        echo "$CHANGED_FILES"
         echo ""
         
         # Split by comma since we set separator=","
-        IFS=',' read -ra ALL_FILES <<< "${{ steps.changed-files.outputs.all_changed_files }}"
+        IFS=',' read -ra ALL_FILES <<< "$CHANGED_FILES"
         
         declare -a SAFE_FILES=()
         for file in "${ALL_FILES[@]}"; do
@@ -191,7 +218,7 @@ runs:
         
         rm -f cpp_files.txt js_files.txt rust_files.txt kotlin_files.txt swift_files.txt java_files.txt flutter_files.txt
         
-        IGNORE_PATTERNS="${{ inputs.ignore-patterns }}"
+        IGNORE_PATTERNS="$IGNORE_PATTERNS_INPUT"
         
         for file in "${SAFE_FILES[@]}"; do
           if [ -n "$IGNORE_PATTERNS" ]; then
@@ -488,7 +515,8 @@ runs:
         github-token: ${{ inputs.github-token }}
         script: |
           const fs = require('fs');
-          const status = '${{ steps.run-checks.outputs.status }}';
+          const skipped = '${{ steps.run-checks.outcome }}' === 'skipped';
+          const status = skipped ? 'success' : '${{ steps.run-checks.outputs.status }}';
           const statusEmoji = status === 'success' ? '✅' : '❌';
           const statusText = status === 'success' ? 'PASSED' : 'FAILED';
           
@@ -579,7 +607,7 @@ runs:
           
           ${status === 'failure' ? '⚠️ **Action Required:** Please fix the issues below before merging.\n' : '✅ **All checks passed!** Your code meets quality standards.\n'}
           
-          **Languages Checked:** ${languagesList.join(', ') || 'None'}
+          **Languages Checked:** ${languagesList.join(', ') || 'None (no supported source files changed)'}
           
           ${errorSummary}
           
@@ -608,7 +636,8 @@ runs:
       with:
         github-token: ${{ inputs.github-token }}
         script: |
-          const status = '${{ steps.run-checks.outputs.status }}';
+          const skipped = '${{ steps.run-checks.outcome }}' === 'skipped';
+          const status = skipped ? 'success' : '${{ steps.run-checks.outputs.status }}';
           const label = status === 'success' ? 'sanity-check-passed' : 'sanity-check-failed';
           const oppositeLabel = status === 'success' ? 'sanity-check-failed' : 'sanity-check-passed';
           
