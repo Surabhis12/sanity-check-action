@@ -56,20 +56,20 @@ jobs:
           fetch-depth: 0   # required so changed files can be detected
 
       - name: Run Sanity Check
-        uses: Surabhis12/sanity-check-action@v1.1.3
+        uses: Surabhis12/sanity-check-action@v1.1.4
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
 ```
 
 Open a pull request that changes a supported source file and the check runs automatically. A PR that changes no supported source files is reported as a pass with "no supported source files changed".
 
-> **Version tip:** use an exact tag such as `@v1.1.3`. Tags `v1.1.0` and `v1.1.1` are outdated and should not be used (see the changelog).
+> **Version tip:** use an exact tag such as `@v1.1.4`. Tags `v1.1.0` and `v1.1.1` are outdated and should not be used (see the changelog).
 
 ## Advanced configuration
 
 ```yaml
       - name: Run Sanity Check
-        uses: Surabhis12/sanity-check-action@v1.1.3
+        uses: Surabhis12/sanity-check-action@v1.1.4
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
@@ -176,7 +176,7 @@ permissions:
 
 ## Troubleshooting
 
-**"Unexpected value 'timeout-minutes'" or "Failed to load action.yml".** You are using an outdated tag (`v1.1.0` or `v1.1.1`). Switch to `@v1.1.3`.
+**"Unexpected value 'timeout-minutes'" or "Failed to load action.yml".** You are using an outdated tag (`v1.1.0` or `v1.1.1`). Switch to `@v1.1.4`.
 
 **"Languages Checked: None".** The PR changed no supported source files (for example only a README or workflow). This is reported as a pass.
 

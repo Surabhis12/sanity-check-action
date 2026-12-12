@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.1.4] - 2026-12-11
+
+### Fixed
+- The "Total issues found" line in each language report now equals the number of issues listed. Previously it counted rules matched per file instead of the issues printed, so totals could disagree with the list (for example "Total issues found: 1" above two listed warnings)
+
 ## [1.1.3] - 2026-12-11
 
 ### Changed

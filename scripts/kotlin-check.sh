@@ -18,11 +18,20 @@ echo ""
 FAILED=false
 ERROR_COUNT=0
 
+# Every issue line is recorded as it is printed, so the total always
+# matches the number of issues shown in the report.
+ISSUE_LOG=$(mktemp)
+trap 'rm -f "$ISSUE_LOG"' EXIT
+report() {
+    echo "$1"
+    echo "$1" >> "$ISSUE_LOG"
+}
+
 for file in $FILES; do
     # Wildcard imports
     if grep -n "import .*\.\*" "$file" > /dev/null; then
         grep -n "import .*\.\*" "$file" | while IFS=: read -r line_num line_content; do
-            echo "$file:$line_num: warning: wildcard import used [no-wildcard-imports]"
+            report "$file:$line_num: warning: wildcard import used [no-wildcard-imports]"
         done
         ERROR_COUNT=$((ERROR_COUNT + 1))
         FAILED=true
@@ -31,7 +40,7 @@ for file in $FILES; do
     # Multiple statements per line
     if grep -n ";.*;" "$file" > /dev/null; then
         grep -n ";.*;" "$file" | while IFS=: read -r line_num line_content; do
-            echo "$file:$line_num: error: multiple statements on one line [one-statement-per-line]"
+            report "$file:$line_num: error: multiple statements on one line [one-statement-per-line]"
         done
         ERROR_COUNT=$((ERROR_COUNT + 1))
         FAILED=true
@@ -40,7 +49,7 @@ for file in $FILES; do
     # Hard-coded secrets
     if grep -inE "(api[_-]?key|api[_-]?secret|password|secret[_-]?key)\s*=\s*\"" "$file" > /dev/null; then
         grep -inE "(api[_-]?key|api[_-]?secret|password|secret[_-]?key)\s*=\s*\"" "$file" | while IFS=: read -r line_num line_content; do
-            echo "$file:$line_num: error: hard-coded secret found [no-hardcoded-passwords]"
+            report "$file:$line_num: error: hard-coded secret found [no-hardcoded-passwords]"
         done
         ERROR_COUNT=$((ERROR_COUNT + 1))
         FAILED=true
@@ -49,7 +58,7 @@ for file in $FILES; do
     # Weak randomness
     if grep -n "Random(System\.currentTimeMillis()\|Random(.*\.now()" "$file" > /dev/null; then
         grep -n "Random(" "$file" | while IFS=: read -r line_num line_content; do
-            echo "$file:$line_num: error: weak randomness with predictable seed [insecure-random]"
+            report "$file:$line_num: error: weak randomness with predictable seed [insecure-random]"
         done
         ERROR_COUNT=$((ERROR_COUNT + 1))
         FAILED=true
@@ -58,7 +67,7 @@ for file in $FILES; do
     # Logging credentials
     if grep -in "println.*password\|println.*pass\|println.*secret" "$file" > /dev/null; then
         grep -in "println.*pass\|log.*pass" "$file" | while IFS=: read -r line_num line_content; do
-            echo "$file:$line_num: error: sensitive data logged [log-sensitive-data]"
+            report "$file:$line_num: error: sensitive data logged [log-sensitive-data]"
         done
         ERROR_COUNT=$((ERROR_COUNT + 1))
         FAILED=true
@@ -67,7 +76,7 @@ for file in $FILES; do
     # SQL injection
     if grep -n "\"SELECT.*\$\|\"INSERT.*\$\|\"UPDATE.*\$" "$file" > /dev/null; then
         grep -n "SELECT.*\$\|INSERT.*\$" "$file" | while IFS=: read -r line_num line_content; do
-            echo "$file:$line_num: error: SQL injection via string interpolation [sql-injection]"
+            report "$file:$line_num: error: SQL injection via string interpolation [sql-injection]"
         done
         ERROR_COUNT=$((ERROR_COUNT + 1))
         FAILED=true
@@ -76,7 +85,7 @@ for file in $FILES; do
     # Insecure TLS
     if grep -n "checkServerTrusted.*{}\|getAcceptedIssuers.*arrayOf()" "$file" > /dev/null; then
         grep -n "TrustManager\|checkServerTrusted" "$file" | while IFS=: read -r line_num line_content; do
-            echo "$file:$line_num: error: TLS certificate validation disabled [insecure-tls]"
+            report "$file:$line_num: error: TLS certificate validation disabled [insecure-tls]"
         done
         ERROR_COUNT=$((ERROR_COUNT + 1))
         FAILED=true
@@ -85,7 +94,7 @@ for file in $FILES; do
     # Insecure deserialization
     if grep -n "ObjectInputStream.*readObject()" "$file" > /dev/null; then
         grep -n "ObjectInputStream\|readObject" "$file" | while IFS=: read -r line_num line_content; do
-            echo "$file:$line_num: error: insecure deserialization (gadget attack risk) [unsafe-deserialization]"
+            report "$file:$line_num: error: insecure deserialization (gadget attack risk) [unsafe-deserialization]"
         done
         ERROR_COUNT=$((ERROR_COUNT + 1))
         FAILED=true
@@ -94,7 +103,7 @@ for file in $FILES; do
     # Force unwrap !!
     if grep -n "!!" "$file" > /dev/null; then
         grep -n "!!" "$file" | while IFS=: read -r line_num line_content; do
-            echo "$file:$line_num: error: force-unwrap operator !! used (crash risk) [unsafe-call]"
+            report "$file:$line_num: error: force-unwrap operator !! used (crash risk) [unsafe-call]"
         done
         ERROR_COUNT=$((ERROR_COUNT + 1))
         FAILED=true
@@ -103,7 +112,7 @@ for file in $FILES; do
     # Unsafe cast
     if grep -n " as String\| as Int\| as Map" "$file" > /dev/null; then
         grep -n " as String\| as Int\| as Map" "$file" | while IFS=: read -r line_num line_content; do
-            echo "$file:$line_num: warning: unsafe cast 'as' used (runtime exception risk) [unsafe-cast]"
+            report "$file:$line_num: warning: unsafe cast 'as' used (runtime exception risk) [unsafe-cast]"
         done
         ERROR_COUNT=$((ERROR_COUNT + 1))
         FAILED=true
@@ -112,7 +121,7 @@ for file in $FILES; do
     # Command injection
     if grep -n "Runtime\.getRuntime()\.exec\|exec(.*sh.*-c" "$file" > /dev/null; then
         grep -n "Runtime.*exec\|exec(.*sh" "$file" | while IFS=: read -r line_num line_content; do
-            echo "$file:$line_num: error: shell command execution (command injection risk) [command-injection]"
+            report "$file:$line_num: error: shell command execution (command injection risk) [command-injection]"
         done
         ERROR_COUNT=$((ERROR_COUNT + 1))
         FAILED=true
@@ -121,7 +130,7 @@ for file in $FILES; do
     # Weak MD5
     if grep -n "MessageDigest\.getInstance.*MD5\|\"MD5\"" "$file" > /dev/null; then
         grep -n "MD5\|MessageDigest" "$file" | while IFS=: read -r line_num line_content; do
-            echo "$file:$line_num: error: weak MD5 hashing algorithm used [weak-hash]"
+            report "$file:$line_num: error: weak MD5 hashing algorithm used [weak-hash]"
         done
         ERROR_COUNT=$((ERROR_COUNT + 1))
         FAILED=true
@@ -130,7 +139,7 @@ for file in $FILES; do
     # Predictable temp files
     if grep -n "/tmp/.*pid()\|/tmp/.*currentTimeMillis()" "$file" > /dev/null; then
         grep -n "/tmp/\|tmpdir" "$file" | while IFS=: read -r line_num line_content; do
-            echo "$file:$line_num: error: predictable temp file path (TOCTOU risk) [predictable-path]"
+            report "$file:$line_num: error: predictable temp file path (TOCTOU risk) [predictable-path]"
         done
         ERROR_COUNT=$((ERROR_COUNT + 1))
         FAILED=true
@@ -139,7 +148,7 @@ for file in $FILES; do
     # RegExp from user input
     if grep -n "Regex(" "$file" > /dev/null && grep -n "pattern\|input" "$file" > /dev/null; then
         grep -n "Regex(" "$file" | while IFS=: read -r line_num line_content; do
-            echo "$file:$line_num: error: RegExp from user input (ReDoS risk) [redos]"
+            report "$file:$line_num: error: RegExp from user input (ReDoS risk) [redos]"
         done
         ERROR_COUNT=$((ERROR_COUNT + 1))
         FAILED=true
@@ -148,7 +157,7 @@ for file in $FILES; do
     # Global mutable state
     if grep -n "^var GLOBAL\|^var [A-Z_]*CACHE" "$file" > /dev/null; then
         grep -n "^var GLOBAL\|^var.*CACHE" "$file" | while IFS=: read -r line_num line_content; do
-            echo "$file:$line_num: warning: global mutable state used [avoid-mutable-global-state]"
+            report "$file:$line_num: warning: global mutable state used [avoid-mutable-global-state]"
         done
         ERROR_COUNT=$((ERROR_COUNT + 1))
         FAILED=true
@@ -157,7 +166,7 @@ for file in $FILES; do
     # Unsafe reflection
     if grep -n "Class\.forName\|getDeclaredConstructor\|newInstance" "$file" > /dev/null; then
         grep -n "Class\.forName\|newInstance" "$file" | while IFS=: read -r line_num line_content; do
-            echo "$file:$line_num: warning: reflection used (potential security risk) [unsafe-reflection]"
+            report "$file:$line_num: warning: reflection used (potential security risk) [unsafe-reflection]"
         done
         ERROR_COUNT=$((ERROR_COUNT + 1))
         FAILED=true
@@ -166,7 +175,7 @@ for file in $FILES; do
     # Blocking I/O
     if grep -n "\.readText()\|\.readBytes()\|\.writeText(" "$file" > /dev/null; then
         grep -n "\.read\|\.write" "$file" | while IFS=: read -r line_num line_content; do
-            echo "$file:$line_num: warning: blocking I/O operation [blocking-io]"
+            report "$file:$line_num: warning: blocking I/O operation [blocking-io]"
         done
         ERROR_COUNT=$((ERROR_COUNT + 1))
         FAILED=true
@@ -175,13 +184,15 @@ for file in $FILES; do
     # Weak AES/ECB
     if grep -n "AES/ECB\|Cipher\.getInstance.*AES/ECB" "$file" > /dev/null; then
         grep -n "ECB" "$file" | while IFS=: read -r line_num line_content; do
-            echo "$file:$line_num: error: insecure AES/ECB mode used [weak-cipher]"
+            report "$file:$line_num: error: insecure AES/ECB mode used [weak-cipher]"
         done
         ERROR_COUNT=$((ERROR_COUNT + 1))
         FAILED=true
     fi
     
 done
+
+ERROR_COUNT=$(wc -l < "$ISSUE_LOG" | tr -d ' ')
 
 echo ""
 echo "================================"
